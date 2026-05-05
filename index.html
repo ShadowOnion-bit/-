@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F6E56">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тренировки">
+<title>Мои тренировки</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --g:#1D9E75;--gd:#0F6E56;--bg:#f0f2f5;--card:#fff;
+  --bdr:#e8eaed;--txt:#1a1a1a;--mt:#6b7280;--ft:#9ca3af;
+  --nav-h:60px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+/* iOS Safari fix: никакого overflow:hidden на html/body */
+html{ height:100%; }
+body{
+  font-family:'Golos Text',sans-serif;
+  background:var(--bg);
+  color:var(--txt);
+  /* Минимальная высота = 100% динамического вьюпорта */
+  min-height:100vh;
+  min-height:100dvh;
+}
+
+/* ── TOPBAR ── */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  background:var(--gd);
+  padding-top:env(safe-area-inset-top,44px);
+}
+.topbar-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.6rem 1rem;
+}
+.topbar-title{font-family:'Unbounded',sans-serif;font-size:.9rem;font-weight:700;color:#fff;}
+.topbar-sub{font-size:.7rem;color:rgba(255,255,255,.65);margin-top:1px;}
+.topbar-reset{
+  background:rgba(255,255,255,.2);border:none;color:#fff;
+  font-size:.7rem;padding:5px 11px;border-radius:20px;
+  cursor:pointer;font-family:'Golos Text',sans-serif;
+}
+
+/* ── MAIN SCROLL ── */
+/* Отступ сверху = высота topbar (~88px с safe area) */
+/* Отступ снизу = высота nav (~76px с safe area) */
+.main{
+  padding-top:calc(env(safe-area-inset-top,44px) + 50px);
+  padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,20px) + 8px);
+  min-height:100vh;
+  min-height:100dvh;
+}
+
+/* ── DAY PAGES ── */
+.day-pg{ display:none; }
+.day-pg.active{ display:block; }
+
+/* ── DAY HERO ── */
+.day-hero{ padding:1rem 1rem .85rem; color:#fff; }
+.hero-row{ display:flex;align-items:center;gap:.7rem;margin-bottom:.7rem; }
+.hero-ico{ font-size:2rem; }
+.hero-lbl{ font-size:.7rem;opacity:.8;font-weight:500; }
+.hero-focus{ font-family:'Unbounded',sans-serif;font-size:.95rem;font-weight:700;margin-top:2px; }
+.prog-row{ display:flex;align-items:center;gap:.7rem; }
+.prog-bar{ flex:1;height:6px;background:rgba(255,255,255,.25);border-radius:3px;overflow:hidden; }
+.prog-fill{ height:100%;background:#fff;border-radius:3px;width:0%;transition:width .4s; }
+.prog-txt{ font-size:.7rem;font-weight:600;white-space:nowrap;opacity:.9; }
+
+/* ── EXERCISE LIST ── */
+.ex-list{ padding:.7rem .75rem 0;display:flex;flex-direction:column;gap:.45rem; }
+
+/* ── CARD ── */
+.ex-card{
+  background:var(--card);border-radius:14px;
+  overflow:hidden;
+  box-shadow:0 1px 4px rgba(0,0,0,.07);
+  transition:opacity .3s;
+}
+.ex-card.done{ opacity:.45; }
+.ex-card.done .ex-name{ text-decoration:line-through;color:var(--ft); }
+
+/* ── HEADER ── */
+.ex-hdr{
+  width:100%;background:none;border:none;
+  display:flex;align-items:center;gap:.6rem;
+  padding:.8rem .9rem;cursor:pointer;text-align:left;
+  /* iOS: убираем системный стиль кнопки */
+  -webkit-appearance:none;appearance:none;
+}
+
+/* ── CHECKBOX ── */
+.chk-wrap{ flex-shrink:0;position:relative; }
+.ex-chk{ position:absolute;opacity:0;width:0;height:0; }
+.chk-lbl{
+  display:flex;align-items:center;justify-content:center;
+  width:28px;height:28px;border-radius:50%;
+  border:2.5px solid var(--bdr);background:#fff;
+  cursor:pointer;transition:all .2s;
+}
+.ex-chk:checked + .chk-lbl{ background:var(--g);border-color:var(--g); }
+.ex-chk:checked + .chk-lbl::after{
+  content:'';display:block;
+  width:6px;height:11px;
+  border:2.5px solid #fff;border-top:none;border-left:none;
+  transform:rotate(45deg) translate(-1px,-1px);
+}
+
+/* ── NAME / META ── */
+.ex-info{ flex:1;min-width:0; }
+.ex-meta{ font-size:.65rem;color:var(--ft);margin-bottom:2px; }
+.ex-name{ font-family:'Unbounded',sans-serif;font-size:.82rem;font-weight:600;line-height:1.3; }
+.ex-sets{ font-size:.72rem;color:var(--g);font-weight:600;margin-top:3px; }
+.chevron{ font-size:1.4rem;color:var(--ft);transition:transform .25s;flex-shrink:0;line-height:1; }
+.open .chevron{ transform:rotate(90deg); }
+
+/* ── BODY ── */
+.ex-body{
+  max-height:0;overflow:hidden;
+  transition:max-height .35s ease;
+}
+.ex-body.open{ max-height:600px; }
+.ex-body > ol,.ex-body > .hints,.ex-body > .yt-btn{ display:none; }
+.ex-body.open > ol,.ex-body.open > .hints,.ex-body.open > .yt-btn{ display:block; }
+.ex-body.open > .yt-btn{ display:inline-flex; }
+
+.steps{
+  border-top:1px solid var(--bdr);
+  padding:.8rem 1rem .7rem 2rem;
+  display:flex;flex-direction:column;gap:.45rem;
+  list-style:decimal;
+}
+.steps li{ font-size:.85rem;line-height:1.55;color:#374151;padding-left:.15rem; }
+.hints{ padding:0 .9rem .7rem;display:flex;flex-direction:column;gap:.3rem; }
+.hint{ font-size:.78rem;line-height:1.45;padding:5px 9px;border-radius:8px; }
+.hint.warn{ background:#FEF9C3;color:#854D0E; }
+.hint.good{ background:#DCFCE7;color:#166534; }
+.yt-btn{
+  margin:.0 .9rem .85rem;padding:7px 14px;
+  background:#ff0000;color:#fff;border-radius:8px;
+  font-size:.78rem;font-weight:700;text-decoration:none;
+  align-items:center;gap:5px;
+}
+
+/* ── BOTTOM NAV ── */
+.bottom-nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:#fff;border-top:1px solid var(--bdr);
+  display:flex;
+  padding-bottom:env(safe-area-inset-bottom,0);
+  box-shadow:0 -2px 12px rgba(0,0,0,.08);
+}
+.nb{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:.45rem .1rem;
+  border:none;background:none;cursor:pointer;
+  color:var(--ft);min-height:var(--nav-h);
+  position:relative;transition:color .15s;
+  -webkit-appearance:none;appearance:none;
+}
+.nb.active{ color:var(--g); }
+.nb.active::before{
+  content:'';position:absolute;top:0;left:50%;
+  transform:translateX(-50%);
+  width:28px;height:3px;background:var(--g);
+  border-radius:0 0 3px 3px;
+}
+.nb-ico{ font-size:1.25rem;line-height:1; }
+.nb-lbl{ font-size:.58rem;font-weight:600;margin-top:2px;font-family:'Golos Text',sans-serif; }
+.nb-dot{
+  position:absolute;top:7px;right:calc(50% - 16px);
+  width:7px;height:7px;border-radius:50%;background:var(--g);display:none;
+}
+.nb-dot.on{ display:block; }
+
+/* ── INSTALL BANNER ── */
+.ibar{
+  display:none;position:fixed;z-index:300;
+  bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 8px);
+  left:.75rem;right:.75rem;
+  background:var(--gd);color:#fff;border-radius:14px;
+  padding:.85rem 1rem;box-shadow:0 6px 24px rgba(0,0,0,.25);
+  align-items:center;gap:.75rem;
+}
+.ibar.show{ display:flex; }
+.ibar-text{ flex:1;font-size:.78rem;line-height:1.4; }
+.ibar-text b{ display:block;font-family:'Unbounded',sans-serif;font-size:.75rem;margin-bottom:2px; }
+.ibar-ok{ background:#fff;color:var(--gd);border:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:.78rem;cursor:pointer;white-space:nowrap; }
+.ibar-x{ background:none;border:none;color:rgba(255,255,255,.65);font-size:1.2rem;cursor:pointer;padding:0 4px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <div class="topbar-title">Мои тренировки 💪</div>
+      <div class="topbar-sub" id="tsub">Выберите день</div>
+    </div>
+    <button class="topbar-reset" onclick="resetDay()">Сбросить день</button>
+  </div>
+</div>
+
+<div class="main" id="main">
+<div class="day-pg" id="day_0">
+  <div class="day-hero" style="background:linear-gradient(135deg,#0F6E56,#1D9E75);">
+    <div class="hero-row">
+      <span class="hero-ico">💪</span>
+      <div>
+        <div class="hero-lbl">День 1 · Понедельник</div>
+        <div class="hero-focus">Грудь + Трицепс</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_0"></div></div>
+      <div class="prog-txt" id="ptxt_0">0 / 4</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_0_push_up_board">
+  <button class="ex-hdr" onclick="toggleEx('ex_0_push_up_board')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_0_push_up_board" class="ex-chk" onchange="onCheck(this,'ex_0_push_up_board',0)" onclick="event.stopPropagation()">
+      <label for="chk_ex_0_push_up_board" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/4 · <span style="color:#0F6E56;font-weight:600;">Грудь · Трицепс</span></div>
+      <div class="ex-name">Отжимания на доске</div>
+      <div class="ex-sets">3 × 10–12</div>
+    </div>
+    <div class="chevron" id="chev_ex_0_push_up_board">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_0_push_up_board">
+    <ol class="steps"><li>Доска под углом 30–45°, руки на ширине плеч.</li><li>Тело — прямая линия, пресс и ягодицы напряжены.</li><li>Опускайтесь 2 сек — до касания груди.</li><li>Выжмите вверх за 1 сек. Локти 45° к корпусу.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не прогибайте поясницу</div><div class="hint good">💡 Чем выше угол доски — тем легче</div></div>
+    <a href="https://www.youtube.com/watch?v=4xHrJfCY_Gs" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_0_bench_press">
+  <button class="ex-hdr" onclick="toggleEx('ex_0_bench_press')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_0_bench_press" class="ex-chk" onchange="onCheck(this,'ex_0_bench_press',0)" onclick="event.stopPropagation()">
+      <label for="chk_ex_0_bench_press" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">2/4 · <span style="color:#0F6E56;font-weight:600;">Грудь · Трицепс</span></div>
+      <div class="ex-name">Жим штанги лёжа</div>
+      <div class="ex-sets">3 × 12 · ~15–20 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_0_bench_press">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_0_bench_press">
+    <ol class="steps"><li>Лягте, стопы на полу, хват чуть шире плеч.</li><li>Лопатки вдавите в скамью, лёгкий прогиб в пояснице.</li><li>Опускайте штангу 2–3 сек, локти 45–60°.</li><li>Выжмите вверх по дуге.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не отрывайте ягодицы от скамьи</div><div class="hint good">💡 Контроль движения важнее веса</div></div>
+    <a href="https://www.youtube.com/watch?v=nWo_m0REGMA" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_0_dips">
+  <button class="ex-hdr" onclick="toggleEx('ex_0_dips')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_0_dips" class="ex-chk" onchange="onCheck(this,'ex_0_dips',0)" onclick="event.stopPropagation()">
+      <label for="chk_ex_0_dips" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">3/4 · <span style="color:#0F6E56;font-weight:600;">Грудь · Трицепс</span></div>
+      <div class="ex-name">Отжимания на брусьях</div>
+      <div class="ex-sets">3 × 8–10</div>
+    </div>
+    <div class="chevron" id="chev_ex_0_dips">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_0_dips">
+    <ol class="steps"><li>Возьмитесь за брусья, наклон вперёд 15–30°.</li><li>Опускайтесь до уровня плеч с локтями — не ниже!</li><li>Выжмите вверх до выпрямления рук.</li><li>Плечи не к ушам — держите их опущенными.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не ниже параллели плеча — вредит суставам</div><div class="hint good">💡 Резинка — профессиональный инструмент</div></div>
+    <a href="https://www.youtube.com/watch?v=aA9O_tFv23Q" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_0_french_press">
+  <button class="ex-hdr" onclick="toggleEx('ex_0_french_press')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_0_french_press" class="ex-chk" onchange="onCheck(this,'ex_0_french_press',0)" onclick="event.stopPropagation()">
+      <label for="chk_ex_0_french_press" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">4/4 · <span style="color:#0F6E56;font-weight:600;">Трицепс</span></div>
+      <div class="ex-name">Французский жим</div>
+      <div class="ex-sets">3 × 12 · 2.5–3 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_0_french_press">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_0_french_press">
+    <ol class="steps"><li>Лягте, гантель двумя руками над грудью.</li><li>Зафиксируйте локти — они в потолок, не расходятся.</li><li>Опускайте гантель за голову 2–3 сек.</li><li>Разогните руки обратно без рывка.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Локти гуляют — снизьте вес</div><div class="hint good">💡 Лёжа безопаснее для поясницы</div></div>
+    <a href="https://www.youtube.com/watch?v=_l-1XjQZhGI" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div></div>
+</div><div class="day-pg" id="day_1">
+  <div class="day-hero" style="background:linear-gradient(135deg,#0F6E56,#1D9E75);">
+    <div class="hero-row">
+      <span class="hero-ico">🏋️</span>
+      <div>
+        <div class="hero-lbl">День 2 · Вторник</div>
+        <div class="hero-focus">Спина + Бицепс</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_1"></div></div>
+      <div class="prog-txt" id="ptxt_1">0 / 4</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_1_pullup">
+  <button class="ex-hdr" onclick="toggleEx('ex_1_pullup')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_1_pullup" class="ex-chk" onchange="onCheck(this,'ex_1_pullup',1)" onclick="event.stopPropagation()">
+      <label for="chk_ex_1_pullup" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/4 · <span style="color:#0F6E56;font-weight:600;">Спина · Бицепс</span></div>
+      <div class="ex-name">Подтягивания с резинкой</div>
+      <div class="ex-sets">3 × 6–10</div>
+    </div>
+    <div class="chevron" id="chev_ex_1_pullup">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_1_pullup">
+    <ol class="steps"><li>Резинка на турнике, встаньте в петлю коленями.</li><li>Хват чуть шире плеч, руки полностью прямые.</li><li>Лопатки вниз-назад, тяните «локти в пол».</li><li>Опускайтесь 3 сек до полного выпрямления.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не раскачивайтесь и не делайте рывок</div><div class="hint good">💡 Медленный негатив важен так же, как подъём</div></div>
+    <a href="https://www.youtube.com/watch?v=4D9RTVIanZ4" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_1_dumbbell_row">
+  <button class="ex-hdr" onclick="toggleEx('ex_1_dumbbell_row')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_1_dumbbell_row" class="ex-chk" onchange="onCheck(this,'ex_1_dumbbell_row',1)" onclick="event.stopPropagation()">
+      <label for="chk_ex_1_dumbbell_row" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">2/4 · <span style="color:#0F6E56;font-weight:600;">Спина · Трапеция</span></div>
+      <div class="ex-name">Тяга гантели в наклоне</div>
+      <div class="ex-sets">3 × 12 каждой рукой · 2.5–4 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_1_dumbbell_row">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_1_dumbbell_row">
+    <ol class="steps"><li>Колено и рука на скамье, спина горизонтально.</li><li>Гантель свисает вниз, плечо расслаблено.</li><li>Начните с лопатки — назад-вниз, потом локоть.</li><li>Тяните к бедру, пауза 1 сек, медленно вниз.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не скручивайте корпус</div><div class="hint good">💡 Думайте — «локоть в задний карман штанов»</div></div>
+    <a href="https://www.youtube.com/watch?v=iljXkTDfYJg" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_1_bench_dips">
+  <button class="ex-hdr" onclick="toggleEx('ex_1_bench_dips')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_1_bench_dips" class="ex-chk" onchange="onCheck(this,'ex_1_bench_dips',1)" onclick="event.stopPropagation()">
+      <label for="chk_ex_1_bench_dips" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">3/4 · <span style="color:#0F6E56;font-weight:600;">Трицепс</span></div>
+      <div class="ex-name">Обратные отжимания</div>
+      <div class="ex-sets">3 × 12</div>
+    </div>
+    <div class="chevron" id="chev_ex_1_bench_dips">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_1_bench_dips">
+    <ol class="steps"><li>Руки на скамье сзади, ягодицы сошли со скамьи.</li><li>Ноги вытяните или согните (для облегчения).</li><li>Опускайтесь до 90° в локтях — строго не ниже.</li><li>Выжмите вверх, корпус вертикален.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не ниже 90° — вредит плечам</div><div class="hint good">💡 Согните ноги если тяжело — это нормально</div></div>
+    <a href="https://www.youtube.com/watch?v=XSmkKGKk-IA" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_1_hammer_curl">
+  <button class="ex-hdr" onclick="toggleEx('ex_1_hammer_curl')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_1_hammer_curl" class="ex-chk" onchange="onCheck(this,'ex_1_hammer_curl',1)" onclick="event.stopPropagation()">
+      <label for="chk_ex_1_hammer_curl" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">4/4 · <span style="color:#0F6E56;font-weight:600;">Бицепс · Плечевая</span></div>
+      <div class="ex-name">Молоток с гантелями</div>
+      <div class="ex-sets">3 × 12 · 2.5–4 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_1_hammer_curl">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_1_hammer_curl">
+    <ol class="steps"><li>Стоя, ладони смотрят друг на друга.</li><li>Локти прижаты к бокам — они не двигаются!</li><li>Поднимайте к плечам 1–2 сек, опускайте 2–3 сек.</li><li>Корпус неподвижен — работают только предплечья.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Раскачка корпуса — читинг, снизьте вес</div><div class="hint good">💡 Нагружает мышцу под бицепсом — добавляет объём</div></div>
+    <a href="https://www.youtube.com/watch?v=DLpIrbhR3X8" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div></div>
+</div><div class="day-pg" id="day_2">
+  <div class="day-hero" style="background:linear-gradient(135deg,#185FA5,#378ADD);">
+    <div class="hero-row">
+      <span class="hero-ico">🧘</span>
+      <div>
+        <div class="hero-lbl">День 3 · Среда</div>
+        <div class="hero-focus">Восстановление</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_2"></div></div>
+      <div class="prog-txt" id="ptxt_2">0 / 2</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_2_jump_rope">
+  <button class="ex-hdr" onclick="toggleEx('ex_2_jump_rope')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_2_jump_rope" class="ex-chk" onchange="onCheck(this,'ex_2_jump_rope',2)" onclick="event.stopPropagation()">
+      <label for="chk_ex_2_jump_rope" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/2 · <span style="color:#185FA5;font-weight:600;">Кардио · Икры</span></div>
+      <div class="ex-name">Прыжки на скакалке</div>
+      <div class="ex-sets">3 × 2 мин · лёгкий темп</div>
+    </div>
+    <div class="chevron" id="chev_ex_2_jump_rope">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_2_jump_rope">
+    <ol class="steps"><li>Ручки на уровне бёдер, локти к корпусу.</li><li>Вращение от запястий, не от рук.</li><li>Прыжок 2–3 см — приземление на носок.</li><li>Темп такой, чтобы свободно дышать.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Высокие прыжки — лишняя нагрузка</div><div class="hint good">💡 Тело уже разогрето после прогулки</div></div>
+    <a href="https://www.youtube.com/watch?v=avrZFVDmkyQ" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_2_band_pull_apart">
+  <button class="ex-hdr" onclick="toggleEx('ex_2_band_pull_apart')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_2_band_pull_apart" class="ex-chk" onchange="onCheck(this,'ex_2_band_pull_apart',2)" onclick="event.stopPropagation()">
+      <label for="chk_ex_2_band_pull_apart" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">2/2 · <span style="color:#185FA5;font-weight:600;">Задние дельты</span></div>
+      <div class="ex-name">Разводка с резинкой</div>
+      <div class="ex-sets">3 × 15</div>
+    </div>
+    <div class="chevron" id="chev_ex_2_band_pull_apart">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_2_band_pull_apart">
+    <ol class="steps"><li>Резинка закреплена на уровне груди.</li><li>Шагните назад до натяжения, руки слегка согнуты.</li><li>Разводите руки, сводя лопатки максимально.</li><li>Пауза 1 сек, медленно верните.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не выше горизонтали, не пожимайте плечами</div><div class="hint good">💡 Исправляет дисбаланс передних и задних дельт</div></div>
+    <a href="https://www.youtube.com/watch?v=64MXHoOzmQ4" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div></div>
+</div><div class="day-pg" id="day_3">
+  <div class="day-hero" style="background:linear-gradient(135deg,#0F6E56,#1D9E75);">
+    <div class="hero-row">
+      <span class="hero-ico">🔥</span>
+      <div>
+        <div class="hero-lbl">День 4 · Четверг</div>
+        <div class="hero-focus">Плечи + Пресс</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_3"></div></div>
+      <div class="prog-txt" id="ptxt_3">0 / 5</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_3_shoulder_press">
+  <button class="ex-hdr" onclick="toggleEx('ex_3_shoulder_press')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_3_shoulder_press" class="ex-chk" onchange="onCheck(this,'ex_3_shoulder_press',3)" onclick="event.stopPropagation()">
+      <label for="chk_ex_3_shoulder_press" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/5 · <span style="color:#0F6E56;font-weight:600;">Дельты · Трицепс</span></div>
+      <div class="ex-name">Жим гантелей сидя</div>
+      <div class="ex-sets">3 × 12 · 2.5–4 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_3_shoulder_press">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_3_shoulder_press">
+    <ol class="steps"><li>Сидя, спина к спинке, гантели у ушей.</li><li>Жмите строго вверх — не запрокидывайте голову.</li><li>Опускайте 2 сек до уровня ушей — не ниже.</li><li>Подбородок параллелен полу всё время.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Отклонение назад — нагрузка на поясницу</div><div class="hint good">💡 Спинка скамьи 80–90° защищает поясницу</div></div>
+    <a href="https://www.youtube.com/watch?v=nWo_m0REGMA" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_3_lateral_raise">
+  <button class="ex-hdr" onclick="toggleEx('ex_3_lateral_raise')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_3_lateral_raise" class="ex-chk" onchange="onCheck(this,'ex_3_lateral_raise',3)" onclick="event.stopPropagation()">
+      <label for="chk_ex_3_lateral_raise" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">2/5 · <span style="color:#0F6E56;font-weight:600;">Средние дельты</span></div>
+      <div class="ex-name">Разводка гантелей в стороны</div>
+      <div class="ex-sets">3 × 15 · 1.5–2.5 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_3_lateral_raise">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_3_lateral_raise">
+    <ol class="steps"><li>Стоя, локти слегка согнуты.</li><li>Поднимайте до уровня плеч — строго не выше.</li><li>Большой палец чуть вниз — изолирует дельту.</li><li>Опускайте 3 сек — это главная фаза роста.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Пожимание плечами при подъёме</div><div class="hint good">💡 1.5 кг — уже хорошая нагрузка при верной технике</div></div>
+    <a href="https://www.youtube.com/watch?v=64MXHoOzmQ4" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_3_upright_row">
+  <button class="ex-hdr" onclick="toggleEx('ex_3_upright_row')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_3_upright_row" class="ex-chk" onchange="onCheck(this,'ex_3_upright_row',3)" onclick="event.stopPropagation()">
+      <label for="chk_ex_3_upright_row" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">3/5 · <span style="color:#0F6E56;font-weight:600;">Дельты · Трапеция</span></div>
+      <div class="ex-name">Тяга гантелей к подбородку</div>
+      <div class="ex-sets">3 × 12 · 2.5–3 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_3_upright_row">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_3_upright_row">
+    <ol class="steps"><li>Гантели у бёдер, хват сверху.</li><li>Тяните вертикально вдоль тела.</li><li>Локти ВЫШЕ кистей — всегда!</li><li>Пауза 1 сек у подбородка, медленно вниз.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Кисти выше локтей — неправильно</div><div class="hint good">💡 Локти ведут движение, руки — следуют</div></div>
+    <a href="https://www.youtube.com/watch?v=DLpIrbhR3X8" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_3_leg_raise">
+  <button class="ex-hdr" onclick="toggleEx('ex_3_leg_raise')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_3_leg_raise" class="ex-chk" onchange="onCheck(this,'ex_3_leg_raise',3)" onclick="event.stopPropagation()">
+      <label for="chk_ex_3_leg_raise" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">4/5 · <span style="color:#0F6E56;font-weight:600;">Нижний пресс · Кор</span></div>
+      <div class="ex-name">Подъём ног в висе</div>
+      <div class="ex-sets">3 × 10</div>
+    </div>
+    <div class="chevron" id="chev_ex_3_leg_raise">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_3_leg_raise">
+    <ol class="steps"><li>Вис на турнике, руки полностью прямые.</li><li>Медленно поднимайте согнутые колени к животу.</li><li>Пауза 1 сек — сожмите пресс максимально.</li><li>Опускайте 2–3 сек без раскачки.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Раскачка и инерция — упражнение теряет смысл</div><div class="hint good">💡 Делайте первым, пока хват свежий</div></div>
+    <a href="https://www.youtube.com/watch?v=96SMWKjpYLg" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_3_crunch">
+  <button class="ex-hdr" onclick="toggleEx('ex_3_crunch')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_3_crunch" class="ex-chk" onchange="onCheck(this,'ex_3_crunch',3)" onclick="event.stopPropagation()">
+      <label for="chk_ex_3_crunch" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">5/5 · <span style="color:#0F6E56;font-weight:600;">Пресс</span></div>
+      <div class="ex-name">Скручивания на скамье</div>
+      <div class="ex-sets">3 × 15</div>
+    </div>
+    <div class="chevron" id="chev_ex_3_crunch">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_3_crunch">
+    <ol class="steps"><li>Лёжа на скамье, ноги согнуты, руки за ушами.</li><li>Поясница прижата — не отрывать!</li><li>Поднимайте только лопатки, не всё тело.</li><li>Пауза 1 сек, медленно опускайте.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Тяните руками за голову — нагрузка уходит в шею</div><div class="hint good">💡 15–20 см подъёма лопаток — этого достаточно</div></div>
+    <a href="https://www.youtube.com/watch?v=rIZirGYcbD8" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div></div>
+</div><div class="day-pg" id="day_4">
+  <div class="day-hero" style="background:linear-gradient(135deg,#0F6E56,#1D9E75);">
+    <div class="hero-row">
+      <span class="hero-ico">🦵</span>
+      <div>
+        <div class="hero-lbl">День 5 · Пятница</div>
+        <div class="hero-focus">Ноги + Ягодицы</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_4"></div></div>
+      <div class="prog-txt" id="ptxt_4">0 / 4</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_4_goblet_squat">
+  <button class="ex-hdr" onclick="toggleEx('ex_4_goblet_squat')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_4_goblet_squat" class="ex-chk" onchange="onCheck(this,'ex_4_goblet_squat',4)" onclick="event.stopPropagation()">
+      <label for="chk_ex_4_goblet_squat" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/4 · <span style="color:#0F6E56;font-weight:600;">Квадрицепс · Ягодицы</span></div>
+      <div class="ex-name">Гоблет-сквот</div>
+      <div class="ex-sets">3 × 15 · 4–6 кг</div>
+    </div>
+    <div class="chevron" id="chev_ex_4_goblet_squat">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_4_goblet_squat">
+    <ol class="steps"><li>Гантель у груди, ноги шире плеч, носки 30° наружу.</li><li>Опускайтесь — таз назад, спина прямая.</li><li>Колени по линии носков — не заваливать внутрь.</li><li>Вставайте выжимая пол пятками.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Колени внутрь — разворачивайте по носкам</div><div class="hint good">💡 Один из самых безопасных вариантов приседания</div></div>
+    <a href="https://www.youtube.com/watch?v=3eP9ZkvnH5Y" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_4_reverse_lunge">
+  <button class="ex-hdr" onclick="toggleEx('ex_4_reverse_lunge')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_4_reverse_lunge" class="ex-chk" onchange="onCheck(this,'ex_4_reverse_lunge',4)" onclick="event.stopPropagation()">
+      <label for="chk_ex_4_reverse_lunge" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">2/4 · <span style="color:#0F6E56;font-weight:600;">Квадрицепс · Ягодицы</span></div>
+      <div class="ex-name">Реверсивные выпады</div>
+      <div class="ex-sets">3 × 10 каждой ногой</div>
+    </div>
+    <div class="chevron" id="chev_ex_4_reverse_lunge">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_4_reverse_lunge">
+    <ol class="steps"><li>Стоя, ноги вместе, руки на поясе.</li><li>Шагните НАЗАД 60–70 см — строго назад.</li><li>Переднее колено над пяткой, заднее у пола.</li><li>Верните ногу, корпус вертикален.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Переднее колено за носком — вес на пятку</div><div class="hint good">💡 Безопаснее классических выпадов для коленей</div></div>
+    <a href="https://www.youtube.com/watch?v=3eP9ZkvnH5Y" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_4_glute_bridge">
+  <button class="ex-hdr" onclick="toggleEx('ex_4_glute_bridge')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_4_glute_bridge" class="ex-chk" onchange="onCheck(this,'ex_4_glute_bridge',4)" onclick="event.stopPropagation()">
+      <label for="chk_ex_4_glute_bridge" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">3/4 · <span style="color:#0F6E56;font-weight:600;">Ягодицы · Бицепс бедра</span></div>
+      <div class="ex-name">Ягодичный мост с резинкой</div>
+      <div class="ex-sets">3 × 15</div>
+    </div>
+    <div class="chevron" id="chev_ex_4_glute_bridge">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_4_glute_bridge">
+    <ol class="steps"><li>Лёжа на спине, резинка выше колен.</li><li>Сожмите ягодицы — поднимайте таз пятками.</li><li>Прямая линия плечи–колени, пауза 1–2 сек.</li><li>Разводите колени слегка — усиливает нагрузку.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Не запрокидывайте поясницу в верхней точке</div><div class="hint good">💡 «Давлю пятками в пол» — активирует ягодицы</div></div>
+    <a href="https://www.youtube.com/watch?v=d-oWA1G_UUA" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_4_calf_raise">
+  <button class="ex-hdr" onclick="toggleEx('ex_4_calf_raise')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_4_calf_raise" class="ex-chk" onchange="onCheck(this,'ex_4_calf_raise',4)" onclick="event.stopPropagation()">
+      <label for="chk_ex_4_calf_raise" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">4/4 · <span style="color:#0F6E56;font-weight:600;">Икроножные</span></div>
+      <div class="ex-name">Подъём на носки</div>
+      <div class="ex-sets">3 × 20</div>
+    </div>
+    <div class="chevron" id="chev_ex_4_calf_raise">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_4_calf_raise">
+    <ol class="steps"><li>У стойки для баланса, ноги на ширине плеч.</li><li>Поднимайтесь на носки 2 сек — максимально высоко.</li><li>Пауза 1 сек, почувствуйте сжатие икр.</li><li>Опускайтесь 3 сек — ниже уровня носков.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Быстрые прыжки — икры не работают</div><div class="hint good">💡 Икры любят объём — 20 повторов минимум</div></div>
+    <a href="https://www.youtube.com/watch?v=iljXkTDfYJg" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div></div>
+</div><div class="day-pg" id="day_5">
+  <div class="day-hero" style="background:linear-gradient(135deg,#185FA5,#378ADD);">
+    <div class="hero-row">
+      <span class="hero-ico">⚡</span>
+      <div>
+        <div class="hero-lbl">День 6 · Суббота</div>
+        <div class="hero-focus">Кардио + Гибкость</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_5"></div></div>
+      <div class="prog-txt" id="ptxt_5">0 / 3</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_5_jump_rope_intervals">
+  <button class="ex-hdr" onclick="toggleEx('ex_5_jump_rope_intervals')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_5_jump_rope_intervals" class="ex-chk" onchange="onCheck(this,'ex_5_jump_rope_intervals',5)" onclick="event.stopPropagation()">
+      <label for="chk_ex_5_jump_rope_intervals" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/3 · <span style="color:#185FA5;font-weight:600;">Кардио</span></div>
+      <div class="ex-name">Скакалка — интервалы</div>
+      <div class="ex-sets">5 раундов · 1 мин / 1 мин отдых</div>
+    </div>
+    <div class="chevron" id="chev_ex_5_jump_rope_intervals">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_5_jump_rope_intervals">
+    <ol class="steps"><li>5 раундов: 1 мин прыжки, 1 мин отдых.</li><li>Низкие прыжки, вращение запястьями.</li><li>Можно менять темп в каждом раунде.</li><li>Это кардио — дышите свободно.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Слишком высокий темп — снизьте</div><div class="hint good">💡 Хорошая подготовка к следующей неделе</div></div>
+    <a href="https://www.youtube.com/watch?v=avrZFVDmkyQ" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_5_side_steps">
+  <button class="ex-hdr" onclick="toggleEx('ex_5_side_steps')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_5_side_steps" class="ex-chk" onchange="onCheck(this,'ex_5_side_steps',5)" onclick="event.stopPropagation()">
+      <label for="chk_ex_5_side_steps" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">2/3 · <span style="color:#185FA5;font-weight:600;">Отводящие мышцы бедра</span></div>
+      <div class="ex-name">Боковые шаги с резинкой</div>
+      <div class="ex-sets">3 × 20 шагов в каждую сторону</div>
+    </div>
+    <div class="chevron" id="chev_ex_5_side_steps">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_5_side_steps">
+    <ol class="steps"><li>Резинка на щиколотках или чуть выше колен.</li><li>Ноги согнуты, корпус прямой.</li><li>20 шагов вправо, 20 шагов влево.</li><li>Колени не сводить — тяните резинку!</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Колени сводятся — возьмите резинку слабее</div><div class="hint good">💡 Укрепляет слабые отводящие мышцы бедра</div></div>
+    <a href="https://www.youtube.com/watch?v=64MXHoOzmQ4" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div><div class="ex-card" id="card_ex_5_stretching">
+  <button class="ex-hdr" onclick="toggleEx('ex_5_stretching')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_5_stretching" class="ex-chk" onchange="onCheck(this,'ex_5_stretching',5)" onclick="event.stopPropagation()">
+      <label for="chk_ex_5_stretching" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">3/3 · <span style="color:#185FA5;font-weight:600;">Гибкость · Восстановление</span></div>
+      <div class="ex-name">Растяжка всего тела</div>
+      <div class="ex-sets">20 минут</div>
+    </div>
+    <div class="chevron" id="chev_ex_5_stretching">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_5_stretching">
+    <ol class="steps"><li>Грудь: руки на косяках, шагните вперёд.</li><li>Плечи: прижмите руку к груди другой рукой.</li><li>Спина: корточки, обнимите колени, округлите спину.</li><li>Каждая позиция — 30–40 сек, без боли.</li></ol>
+    <div class="hints"><div class="hint warn">⚠ Рывки и боль — только плавное натяжение</div><div class="hint good">💡 На выдохе мягко углубляйте растяжку</div></div>
+    <a href="https://www.youtube.com/watch?v=jjwKTsl4HWE" target="_blank" class="yt-btn">▶ Смотреть на YouTube</a>
+  </div>
+</div></div>
+</div><div class="day-pg" id="day_6">
+  <div class="day-hero" style="background:linear-gradient(135deg,#444441,#888780);">
+    <div class="hero-row">
+      <span class="hero-ico">😴</span>
+      <div>
+        <div class="hero-lbl">День 7 · Воскресенье</div>
+        <div class="hero-focus">Отдых</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <div class="prog-bar"><div class="prog-fill" id="pfill_6"></div></div>
+      <div class="prog-txt" id="ptxt_6">0 / 1</div>
+    </div>
+  </div>
+  <div class="ex-list"><div class="ex-card" id="card_ex_6_rest">
+  <button class="ex-hdr" onclick="toggleEx('ex_6_rest')">
+    <div class="chk-wrap">
+      <input type="checkbox" id="chk_ex_6_rest" class="ex-chk" onchange="onCheck(this,'ex_6_rest',6)" onclick="event.stopPropagation()">
+      <label for="chk_ex_6_rest" class="chk-lbl" onclick="event.stopPropagation()"></label>
+    </div>
+    <div class="ex-info">
+      <div class="ex-meta">1/1 · <span style="color:#444441;font-weight:600;">Восстановление</span></div>
+      <div class="ex-name">Полный отдых</div>
+      <div class="ex-sets">весь день</div>
+    </div>
+    <div class="chevron" id="chev_ex_6_rest">›</div>
+  </button>
+  <div class="ex-body" id="body_ex_6_rest">
+    <ol class="steps"><li>Сон 7–8 часов — гормон роста выделяется во сне.</li><li>Белок 110–125 г/день: яйца, курица, творог, рыба.</li><li>Вода 2–2.5 л — особенно после 10 000 шагов.</li><li>Прогрессия каждые 4–6 недель: +0.75–1.5 кг.</li></ol>
+    <div class="hints"><div class="hint good">💡 Мышцы растут во время отдыха, не тренировки</div></div>
+    
+  </div>
+</div></div>
+</div>
+</div>
+
+<nav class="bottom-nav"><button class="nb" id="nb_0" onclick="gotoDay(0)"><span class="nb-ico">💪</span><span class="nb-lbl">По</span><span class="nb-dot" id="ndot_0"></span></button><button class="nb" id="nb_1" onclick="gotoDay(1)"><span class="nb-ico">🏋️</span><span class="nb-lbl">Вт</span><span class="nb-dot" id="ndot_1"></span></button><button class="nb" id="nb_2" onclick="gotoDay(2)"><span class="nb-ico">🧘</span><span class="nb-lbl">Ср</span><span class="nb-dot" id="ndot_2"></span></button><button class="nb" id="nb_3" onclick="gotoDay(3)"><span class="nb-ico">🔥</span><span class="nb-lbl">Че</span><span class="nb-dot" id="ndot_3"></span></button><button class="nb" id="nb_4" onclick="gotoDay(4)"><span class="nb-ico">🦵</span><span class="nb-lbl">Пя</span><span class="nb-dot" id="ndot_4"></span></button><button class="nb" id="nb_5" onclick="gotoDay(5)"><span class="nb-ico">⚡</span><span class="nb-lbl">Су</span><span class="nb-dot" id="ndot_5"></span></button><button class="nb" id="nb_6" onclick="gotoDay(6)"><span class="nb-ico">😴</span><span class="nb-lbl">Во</span><span class="nb-dot" id="ndot_6"></span></button></nav>
+
+<div class="ibar" id="ibar">
+  <div class="ibar-text"><b>Установить как приложение</b>Работает офлайн, иконка на экране</div>
+  <button class="ibar-ok" id="ibtn">Установить</button>
+  <button class="ibar-x" onclick="closeBar()">✕</button>
+</div>
+
+<script>
+const DAYS = {"0": ["push_up_board", "bench_press", "dips", "french_press"], "1": ["pullup", "dumbbell_row", "bench_dips", "hammer_curl"], "2": ["jump_rope", "band_pull_apart"], "3": ["shoulder_press", "lateral_raise", "upright_row", "leg_raise", "crunch"], "4": ["goblet_squat", "reverse_lunge", "glute_bridge", "calf_raise"], "5": ["jump_rope_intervals", "side_steps", "stretching"], "6": ["rest"]};
+const NAMES = {"0": "Понедельник", "1": "Вторник", "2": "Среда", "3": "Четверг", "4": "Пятница", "5": "Суббота", "6": "Воскресенье"};
+let cur = 0, installPrompt = null;
+
+function todayKey(){ return new Date().toISOString().slice(0,10); }
+function getS(){ try{ return JSON.parse(localStorage.getItem('ws')||'{}'); }catch{ return {}; } }
+function setS(s){ localStorage.setItem('ws', JSON.stringify(s)); }
+function isChk(d,k){ const s=getS(),t=todayKey(); return !!(s[t]&&s[t][d]&&s[t][d][k]); }
+function setChk(d,k,v){ const s=getS(),t=todayKey(); if(!s[t])s[t]={}; if(!s[t][d])s[t][d]={}; s[t][d][k]=v; setS(s); }
+
+function gotoDay(id){
+  document.querySelectorAll('.day-pg').forEach(p => p.classList.remove('active'));
+  const pg = document.getElementById('day_'+id);
+  if(pg) pg.classList.add('active');
+  document.querySelectorAll('.nb').forEach((b,i) => b.classList.toggle('active', i===id));
+  document.getElementById('main').scrollTop = 0;
+  window.scrollTo(0,0);
+  document.getElementById('tsub').textContent = NAMES[id];
+  cur = id;
+}
+
+function toggleEx(eid){
+  const hdr = document.querySelector('#card_'+eid+' .ex-hdr');
+  const body = document.getElementById('body_'+eid);
+  const chevron = document.getElementById('chev_'+eid);
+  const isOpen = body.classList.toggle('open');
+  if(hdr) hdr.classList.toggle('open', isOpen);
+}
+
+function onCheck(chk, eid, dayId){
+  const key = eid.replace('ex_'+dayId+'_','');
+  setChk(dayId, key, chk.checked);
+  const card = document.getElementById('card_'+eid);
+  if(card) card.classList.toggle('done', chk.checked);
+  updateProg(dayId);
+  if(chk.checked && navigator.vibrate) navigator.vibrate(35);
+}
+
+function updateProg(dayId){
+  const keys = DAYS[dayId];
+  if(!keys) return;
+  const done = keys.filter(k => isChk(dayId,k)).length;
+  const total = keys.length;
+  const fill = document.getElementById('pfill_'+dayId);
+  const txt = document.getElementById('ptxt_'+dayId);
+  if(fill) fill.style.width = (total ? done/total*100 : 0) + '%';
+  if(txt){
+    if(done===total && total>0){ txt.textContent='✓ Готово!'; }
+    else txt.textContent = done+' / '+total;
+  }
+  const dot = document.getElementById('ndot_'+dayId);
+  if(dot) dot.classList.toggle('on', done>0 && done<total);
+}
+
+function resetDay(){
+  const s=getS(), t=todayKey();
+  if(s[t]) s[t][cur]={};
+  setS(s);
+  loadAll();
+}
+
+function loadAll(){
+  Object.keys(DAYS).forEach(dayId => {
+    const id = parseInt(dayId);
+    DAYS[dayId].forEach(key => {
+      const eid = 'ex_'+id+'_'+key;
+      const chk = document.getElementById('chk_'+eid);
+      const card = document.getElementById('card_'+eid);
+      if(chk){ const v=isChk(id,key); chk.checked=v; if(card) card.classList.toggle('done',v); }
+    });
+    updateProg(id);
+  });
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); installPrompt = e;
+  setTimeout(() => document.getElementById('ibar').classList.add('show'), 3000);
+});
+document.getElementById('ibtn').addEventListener('click', async () => {
+  if(!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null; closeBar();
+});
+function closeBar(){ document.getElementById('ibar').classList.remove('show'); }
+
+gotoDay(0);
+loadAll();
+</script>
+</body>
+</html>
